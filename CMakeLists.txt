@@ -29,6 +29,7 @@ endfunction()
 add_library(xmpp_i18n STATIC
     src/xi_util.c
     src/xi_precis.c
+    src/xi_punycode.c
     third_party/utf8proc/utf8proc.c
 )
 target_include_directories(xmpp_i18n PUBLIC
@@ -54,4 +55,10 @@ if(XI_BUILD_TESTS)
     target_include_directories(test_idna_table PRIVATE src)
     add_test(NAME xi_idna_table COMMAND test_idna_table)
     xi_enable_warnings(test_idna_table)
+
+    add_executable(test_punycode tests/test_punycode.c)
+    target_include_directories(test_punycode PRIVATE src)
+    target_link_libraries(test_punycode PRIVATE xmpp_i18n)
+    add_test(NAME xi_punycode COMMAND test_punycode)
+    xi_enable_warnings(test_punycode)
 endif()
