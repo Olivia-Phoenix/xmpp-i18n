@@ -30,6 +30,7 @@ add_library(xmpp_i18n STATIC
     src/xi_util.c
     src/xi_precis.c
     src/xi_idna.c
+    src/xi_jid.c
     src/xi_punycode.c
     third_party/utf8proc/utf8proc.c
 )
@@ -73,4 +74,9 @@ if(XI_BUILD_TESTS)
     target_link_libraries(test_idna_conformance PRIVATE xmpp_i18n)
     add_test(NAME xi_idna_conformance COMMAND test_idna_conformance)
     xi_enable_warnings(test_idna_conformance)
+
+    add_executable(test_jid tests/test_jid.c)
+    target_link_libraries(test_jid PRIVATE xmpp_i18n)
+    add_test(NAME xi_jid COMMAND test_jid)
+    xi_enable_warnings(test_jid)
 endif()

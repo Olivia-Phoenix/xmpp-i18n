@@ -55,6 +55,15 @@ xi_status xi_domain_to_ascii(const char *in, char *out, size_t cap);
  * returns XI_EINVAL if either input is invalid (with *equal = 0). */
 xi_status xi_domain_equal(const char *a, const char *b, int *equal);
 
+/* Prepares a bare JID: exactly one '@', non-empty localpart and domain, no
+ * '/'. The localpart uses xi_localpart_prepare; the domain uses
+ * xi_domain_prepare. Any output pointer may be NULL; a non-NULL output that
+ * is too small yields XI_ENOSPC. */
+xi_status xi_jid_prepare(const char *jid,
+                         char *jid_out, size_t jid_cap,
+                         char *localpart_out, size_t localpart_cap,
+                         char *domain_out, size_t domain_cap);
+
 #ifdef __cplusplus
 }
 #endif
