@@ -88,15 +88,23 @@ def decode_field(text, lineno):
 
 def c_string(data):
     parts = ['"']
-    for byte in data:
+    for idx, byte in enumerate(data):
         if 0x20 <= byte <= 0x7E and byte not in (ord('"'), ord("\\")):
-            parts.append(chr(byte))
+            piece = chr(byte)
         elif byte == ord('"'):
-            parts.append('\\"')
+            piece = '\\"'
         elif byte == ord("\\"):
-            parts.append("\\\\")
+            piece = "\\\\"
         else:
-            parts.append(f"\\{byte:03o}")
+            piece = f"\\{byte:03o}"
+        parts.append(piece)
+        # MSVC C4125: an octal escape followed directly by a decimal digit
+        # warns even though the three-digit escape is unambiguous. Split the
+        # literal between the escape and the digit.
+        if (len(piece) == 4 and piece[0] == "\\" and piece[1:].isdigit()
+                and idx + 1 < len(data)
+                and ord("0") <= data[idx + 1] <= ord("9")):
+            parts.append('" "')
     parts.append('"')
     return "".join(parts)
 
