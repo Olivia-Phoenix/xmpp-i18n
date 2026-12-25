@@ -28,14 +28,22 @@ endfunction()
 
 add_library(xmpp_i18n STATIC
     src/xi_util.c
+    src/xi_precis.c
     third_party/utf8proc/utf8proc.c
 )
+target_include_directories(xmpp_i18n PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_include_directories(xmpp_i18n PRIVATE src third_party/utf8proc)
 target_compile_definitions(xmpp_i18n PRIVATE UTF8PROC_STATIC)
 xi_enable_warnings(xmpp_i18n)
 
 if(XI_BUILD_TESTS)
     enable_testing()
+
+    add_executable(test_precis tests/test_precis.c)
+    target_link_libraries(test_precis PRIVATE xmpp_i18n)
+    add_test(NAME xi_precis COMMAND test_precis)
+    xi_enable_warnings(test_precis)
 
     add_executable(test_precis_table tests/test_precis_table.c)
     target_include_directories(test_precis_table PRIVATE src)
