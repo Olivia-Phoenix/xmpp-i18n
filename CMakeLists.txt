@@ -1,0 +1,44 @@
+cmake_minimum_required(VERSION 3.16)
+project(xmpp_i18n VERSION 0.1.0 LANGUAGES C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+option(XI_WARNINGS "Enable compiler warnings" ON)
+option(XI_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+option(XI_BUILD_TESTS "Build the test suite" ON)
+
+function(xi_enable_warnings target)
+    if(XI_WARNINGS)
+        if(MSVC)
+            target_compile_options(${target} PRIVATE /W4)
+        else()
+            target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+        endif()
+    endif()
+    if(XI_WARNINGS_AS_ERRORS)
+        if(MSVC)
+            target_compile_options(${target} PRIVATE /WX)
+        else()
+            target_compile_options(${target} PRIVATE -Werror)
+        endif()
+    endif()
+endfunction()
+
+add_library(xmpp_i18n STATIC
+    src/xi_util.c
+    third_party/utf8proc/utf8proc.c
+)
+target_include_directories(xmpp_i18n PRIVATE src third_party/utf8proc)
+target_compile_definitions(xmpp_i18n PRIVATE UTF8PROC_STATIC)
+xi_enable_warnings(xmpp_i18n)
+
+if(XI_BUILD_TESTS)
+    enable_testing()
+
+    add_executable(test_precis_table tests/test_precis_table.c)
+    target_include_directories(test_precis_table PRIVATE src)
+    add_test(NAME xi_precis_table COMMAND test_precis_table)
+    xi_enable_warnings(test_precis_table)
+endif()
