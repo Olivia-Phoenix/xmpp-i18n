@@ -41,6 +41,20 @@ xi_status xi_localpart_prepare(const char *in, char *out, size_t cap);
  * localpart (preparation succeeds and reproduces in exactly). */
 int xi_localpart_valid(const char *in);
 
+/* RFC 7622 native domain form: UTS #46 Nontransitional mapping (STD3 rules,
+ * hyphen/Bidi/joiner checks, DNS lengths) and IDNA2008 validation. Returns
+ * canonical U-labels (NR-LDH or U-label labels, never A-labels); at most one
+ * final '.' is stripped. IP literals are rejected. Returns XI_OK, XI_EINVAL,
+ * XI_ENOSPC or XI_ENOMEM. */
+xi_status xi_domain_prepare(const char *in, char *out, size_t cap);
+
+/* DNS/TLS form of the same processing: canonical lowercase A-labels. */
+xi_status xi_domain_to_ascii(const char *in, char *out, size_t cap);
+
+/* Canonicalizes both sides to ASCII form and compares. Sets *equal to 0 or 1;
+ * returns XI_EINVAL if either input is invalid (with *equal = 0). */
+xi_status xi_domain_equal(const char *a, const char *b, int *equal);
+
 #ifdef __cplusplus
 }
 #endif
