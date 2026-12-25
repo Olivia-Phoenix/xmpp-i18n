@@ -166,17 +166,19 @@ def load_scripts(path, table):
                 table[cp] = value
 
 
-def load_joining(path, table):
+def load_joining(path, table, listed):
     with open(path, encoding="utf-8") as handle:
         for line in handle:
             line = line.split("#", 1)[0].strip()
             if not line:
                 continue
             fields = [part.strip() for part in line.split(";")]
-            if len(fields) < 3 or fields[2] not in JOININGS:
+            if len(fields) < 3:
                 continue
             cp = int(fields[0], 16)
-            table[cp] = JOININGS[fields[2]]
+            listed[cp] = 1
+            if fields[2] in JOININGS:
+                table[cp] = JOININGS[fields[2]]
 
 
 def load_special_lower(path):
@@ -362,6 +364,7 @@ def main():
     nfkc_no = bytearray(MAX_CP)
     scripts = bytearray(MAX_CP)
     joining = bytearray(MAX_CP)
+    joining_listed = bytearray(MAX_CP)
     load_property(os.path.join(args.ucd, "DerivedCoreProperties.txt"),
                   "Default_Ignorable_Code_Point", ignorable)
     load_property(os.path.join(args.ucd, "PropList.txt"),
@@ -372,7 +375,12 @@ def main():
     load_nfkc_no(os.path.join(args.ucd, "DerivedNormalizationProps.txt"),
                  nfkc_no)
     load_scripts(os.path.join(args.ucd, "Scripts.txt"), scripts)
-    load_joining(os.path.join(args.ucd, "ArabicShaping.txt"), joining)
+    load_joining(os.path.join(args.ucd, "ArabicShaping.txt"), joining,
+                 joining_listed)
+    transparent = {CATEGORIES["Mn"], CATEGORIES["Me"], CATEGORIES["Cf"]}
+    for cp in range(MAX_CP):
+        if not joining_listed[cp] and cat[cp] in transparent:
+            joining[cp] = JOININGS["T"]
     lower = load_special_lower(os.path.join(args.ucd, "SpecialCasing.txt"))
 
     ident = bytearray(MAX_CP)

@@ -38,6 +38,10 @@ int main(void)
     assert(xi_precis_joining_of(0x0627) == XI_JOIN_R);
     assert(xi_precis_joining_of(0x0644) == XI_JOIN_D);
     assert(xi_precis_joining_of(0x0041) == XI_JOIN_OTHER);
+    assert(xi_precis_joining_of(0x0670) == XI_JOIN_T);
+    assert(xi_precis_joining_of(0x06ED) == XI_JOIN_T);
+    assert(xi_precis_joining_of(0x200C) == XI_JOIN_OTHER);
+    assert(xi_precis_joining_of(0x0600) == XI_JOIN_OTHER);
 
     assert(xi_precis_lower_override(0x0130, out) == 2);
     assert(out[0] == 0x0069 && out[1] == 0x0307);

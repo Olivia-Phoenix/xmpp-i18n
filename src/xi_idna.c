@@ -415,7 +415,7 @@ static int process_labels(cp_buf *labels, size_t label_count, int ascii,
             int rc = xi__punycode_encode(label->v, label->n, suffix,
                                          sizeof(suffix), &suffix_len);
 
-            if (rc != XI_PUNY_OK || suffix_len + 5 > 63) return 1;
+            if (rc != XI_PUNY_OK || suffix_len + 4 > 63) return 1;
             if (append_bytes(asc, sizeof(asc), &asc_len, "xn--", 4) != 0) {
                 return 1;
             }
@@ -423,7 +423,7 @@ static int process_labels(cp_buf *labels, size_t label_count, int ascii,
                              suffix_len) != 0) {
                 return 1;
             }
-            alabel_len = suffix_len + 5;
+            alabel_len = suffix_len + 4;
         }
         if (alabel_len < 1 || alabel_len > 63) return 1;
     }
