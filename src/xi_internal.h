@@ -19,7 +19,6 @@ int xi__cp_push(xi_cp_buf *b, uint32_t cp);
 int xi__cp_copy(const xi_cp_buf *src, xi_cp_buf *dst);
 int xi__utf8_decode(const char *s, size_t n, xi_cp_buf *out);
 int xi__utf8_put_cp(char *dst, size_t cap, size_t *used, uint32_t cp);
-int xi__utf8_encode(const xi_cp_buf *b, char *out, size_t cap, size_t *out_len);
 int xi__utf8_encode_alloc(const xi_cp_buf *b, char **out, size_t *out_len);
 xi_status xi__cp_nfc(const xi_cp_buf *in, xi_cp_buf *out);
 int xi__cp_is_nfc(const xi_cp_buf *in);

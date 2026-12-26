@@ -113,26 +113,6 @@ int xi__utf8_put_cp(char *dst, size_t cap, size_t *used, uint32_t cp)
     return 0;
 }
 
-int xi__utf8_encode(const xi_cp_buf *b, char *out, size_t cap, size_t *out_len)
-{
-    size_t used = 0;
-    size_t i;
-
-    if (out == NULL || cap == 0) {
-        return 1;
-    }
-    for (i = 0; i < b->n; i++) {
-        if (xi__utf8_put_cp(out, cap, &used, b->v[i]) != 0) {
-            return 1;
-        }
-    }
-    out[used] = '\0';
-    if (out_len != NULL) {
-        *out_len = used;
-    }
-    return 0;
-}
-
 int xi__utf8_encode_alloc(const xi_cp_buf *b, char **out, size_t *out_len)
 {
     size_t cap;
