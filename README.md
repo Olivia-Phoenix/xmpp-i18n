@@ -84,19 +84,30 @@ skipped because valid UTF-8 C strings cannot encode them.
 
 ## Build and test
 
-WSL/Linux (configured by `scripts/build.sh`):
+The build uses committed CMake presets (`CMakePresets.json`): Clang 18 + Ninja on WSL/Linux and
+Visual Studio 2022 MSVC ARM64 on Windows, with warnings treated as errors. Both platforms expect
+the pinned dependency prefix provisioned by the sibling `xmpp-build` repository: run
+`../xmpp-build/scripts/provision-deps.sh` in WSL/Linux (`$HOME/.local/xmpp-deps`) or
+`../xmpp-build/scripts/provision-deps.ps1` on Windows
+(`C:\Users\Olivi\Dev\deps\msvc-arm64`). `xmpp-i18n` itself has no external dependencies.
+
+WSL/Linux (from WSL bash):
 
 ```sh
-scripts/build.sh                 # full suite
-scripts/build.sh '^xi_idna$'     # focused
+cmake --preset linux-debug
+cmake --build --preset linux-debug
+ctest --preset linux-debug --output-on-failure
 ```
 
-Windows ARM64 with Visual Studio 2022:
+The other Linux presets are `linux-release` (asserts kept on), `linux-asan` (ASan+UBSan) and
+`linux-tsan` (TSan); substitute the preset name in all three commands.
+
+Windows ARM64 with Visual Studio 2022 (from PowerShell):
 
 ```powershell
-cmake -S . -B build-win -G "Visual Studio 17 2022" -A ARM64 -DXI_WARNINGS_AS_ERRORS=ON
-cmake --build build-win --config Debug
-ctest --test-dir build-win -C Debug --output-on-failure
+cmake --preset win-debug
+cmake --build --preset win-debug
+ctest --preset win-debug --output-on-failure
 ```
 
 ## Install
