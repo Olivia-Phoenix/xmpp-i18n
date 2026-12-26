@@ -29,6 +29,7 @@ endfunction()
 
 add_library(xmpp_i18n STATIC
     src/xi_util.c
+    src/xi_cp.c
     src/xi_precis.c
     src/xi_idna.c
     src/xi_jid.c
@@ -84,4 +85,9 @@ if(XI_BUILD_TESTS)
     target_link_libraries(test_jid PRIVATE xmpp_i18n)
     add_test(NAME xi_jid COMMAND test_jid)
     xi_enable_warnings(test_jid)
+
+    add_executable(test_utf8 tests/test_utf8.c)
+    target_link_libraries(test_utf8 PRIVATE xmpp_i18n)
+    add_test(NAME xi_utf8 COMMAND test_utf8)
+    xi_enable_warnings(test_utf8)
 endif()

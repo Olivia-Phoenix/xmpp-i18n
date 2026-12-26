@@ -28,6 +28,13 @@ Include `xmpp_i18n.h` and link `xmpp_i18n`.
   `bücher.example` and `xn--bcher-kva.example` are equal.
 - `xi_jid_prepare` — prepares a bare `localpart@domain` JID; any output pointer
   may be NULL.
+- `xi_utf8_valid` — returns 1 when `s[0..n)` is well-formed UTF-8 (shortest
+  form, no surrogates, at most U+10FFFF), 0 otherwise; `n == 0` is valid
+  (including `s == NULL`), `s == NULL` with `n > 0` is invalid.
+- `xi_utf8_next` — decodes one Unicode scalar value from `s[0..n)`; returns 1
+  and writes the byte count (1..4) to `*used` and the value to `*cp` when
+  non-NULL (U+0000 is accepted), or returns 0 for `s == NULL`, `n == 0`,
+  malformed or truncated input. Both return 0/1, not `xi_status`.
 
 Errors are `XI_OK`, `XI_EINVAL` (NULL/empty/invalid UTF-8 or disallowed
 input), `XI_ENOSPC`, or `XI_ENOMEM`. `xi_version()` returns `"0.1.0"`;

@@ -2,6 +2,7 @@
 #define XMPP_I18N_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -63,6 +64,17 @@ xi_status xi_jid_prepare(const char *jid,
                          char *jid_out, size_t jid_cap,
                          char *localpart_out, size_t localpart_cap,
                          char *domain_out, size_t domain_cap);
+
+/* Returns 1 when s[0..n) is well-formed UTF-8 (shortest form, no surrogates,
+ * at most U+10FFFF), 0 otherwise. n == 0 is valid (including s == NULL);
+ * s == NULL with n > 0 is invalid. */
+int xi_utf8_valid(const char *s, size_t n);
+
+/* Decodes one Unicode scalar value from s[0..n). Returns 1 and, when
+ * non-NULL, writes the byte count (1..4) to *used and the scalar value
+ * (U+0000 is accepted) to *cp. Returns 0 for s == NULL, n == 0, or malformed
+ * or truncated input. */
+int xi_utf8_next(const char *s, size_t n, size_t *used, uint32_t *cp);
 
 #ifdef __cplusplus
 }
