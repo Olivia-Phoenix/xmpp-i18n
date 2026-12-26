@@ -53,11 +53,6 @@ static uint64_t puny_threshold(uint64_t k, uint64_t bias)
     return k - bias;
 }
 
-static int valid_cp(uint64_t cp)
-{
-    return cp <= PUNY_MAX_CP && !(cp >= 0xD800u && cp <= 0xDFFFu);
-}
-
 int xi__punycode_encode(const uint32_t *in, size_t in_len,
                         char *out, size_t out_cap, size_t *out_len)
 {
@@ -73,7 +68,7 @@ int xi__punycode_encode(const uint32_t *in, size_t in_len,
         return XI_PUNY_INVALID;
     }
     for (i = 0; i < in_len; i++) {
-        if (!valid_cp(in[i])) {
+        if (in[i] > PUNY_MAX_CP || !xi__is_scalar(in[i])) {
             return XI_PUNY_INVALID;
         }
         if (basic_cp(in[i])) {
@@ -216,7 +211,9 @@ int xi__punycode_decode(const char *in, size_t in_len,
         if (i / (out_count + 1u) > PUNY_MAX_CP - n) return XI_PUNY_OVERFLOW;
         n += i / (out_count + 1u);
         i %= out_count + 1u;
-        if (!valid_cp(n)) return XI_PUNY_INVALID;
+        if (n > PUNY_MAX_CP || !xi__is_scalar((uint32_t)n)) {
+            return XI_PUNY_INVALID;
+        }
         if (out_count >= out_cap) return XI_PUNY_NOSPACE;
         memmove(out + i + 1, out + i, (out_count - (size_t)i) * sizeof(*out));
         out[i] = (uint32_t)n;

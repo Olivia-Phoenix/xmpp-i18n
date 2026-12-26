@@ -10,130 +10,6 @@
 #define IDNA_INPUT_MAX 4096u
 #define IDNA_MAX_LABELS 128u
 
-typedef struct {
-    uint32_t *v;
-    size_t n;
-    size_t cap;
-} cp_buf;
-
-static void cp_free(cp_buf *b)
-{
-    free(b->v);
-    b->v = NULL;
-    b->n = 0;
-    b->cap = 0;
-}
-
-static int cp_push(cp_buf *b, uint32_t cp)
-{
-    if (b->n == b->cap) {
-        size_t cap = b->cap != 0 ? b->cap * 2 : 32;
-        uint32_t *v = (uint32_t *)realloc(b->v, cap * sizeof(*v));
-
-        if (v == NULL) return -1;
-        b->v = v;
-        b->cap = cap;
-    }
-    b->v[b->n++] = cp;
-    return 0;
-}
-
-static int cp_copy(const cp_buf *src, cp_buf *dst)
-{
-    size_t i;
-
-    for (i = 0; i < src->n; i++) {
-        if (cp_push(dst, src->v[i]) != 0) return -1;
-    }
-    return 0;
-}
-
-static int decode_utf8(const char *s, size_t n, cp_buf *out)
-{
-    size_t i = 0;
-
-    while (i < n) {
-        utf8proc_int32_t cp = 0;
-        utf8proc_ssize_t used = utf8proc_iterate(
-            (const utf8proc_uint8_t *)s + i, (utf8proc_ssize_t)(n - i), &cp);
-
-        if (used <= 0 || cp < 0 || cp > 0x10FFFF ||
-            (cp >= 0xD800 && cp <= 0xDFFF)) {
-            return -1;
-        }
-        if (cp_push(out, (uint32_t)cp) != 0) return -1;
-        i += (size_t)used;
-    }
-    return 0;
-}
-
-/* Returns 0 on success, 1 on invalid input, 2 on allocation failure. */
-static int encode_cps(const cp_buf *b, char *out, size_t cap, size_t *out_len)
-{
-    size_t i;
-    size_t used = 0;
-
-    if (cap == 0) return 1;
-    for (i = 0; i < b->n; i++) {
-        utf8proc_uint8_t tmp[4];
-        utf8proc_ssize_t n = utf8proc_encode_char(
-            (utf8proc_int32_t)b->v[i], tmp);
-
-        if (n <= 0 || used + (size_t)n + 1 > cap) return 1;
-        memcpy(out + used, tmp, (size_t)n);
-        used += (size_t)n;
-    }
-    out[used] = '\0';
-    *out_len = used;
-    return 0;
-}
-
-static int normalize_nfc(const cp_buf *in, cp_buf *out)
-{
-    char *bytes;
-    size_t bytes_len = 0;
-    utf8proc_uint8_t *nfc = NULL;
-    utf8proc_ssize_t nfc_len;
-    size_t cap;
-    int rc;
-
-    if (in->n > (size_t)-1 / 4 - 1) return 2;
-    cap = in->n * 4 + 1;
-    bytes = (char *)malloc(cap);
-    if (bytes == NULL) return 2;
-    if (encode_cps(in, bytes, cap, &bytes_len) != 0) {
-        free(bytes);
-        return 1;
-    }
-    nfc_len = utf8proc_map((const utf8proc_uint8_t *)bytes,
-                           (utf8proc_ssize_t)bytes_len, &nfc,
-                           UTF8PROC_STABLE | UTF8PROC_COMPOSE);
-    free(bytes);
-    if (nfc_len < 0) {
-        return nfc_len == UTF8PROC_ERROR_NOMEM ? 2 : 1;
-    }
-    rc = decode_utf8((const char *)nfc, (size_t)nfc_len, out);
-    utf8proc_free(nfc);
-    return rc != 0 ? 1 : 0;
-}
-
-static int is_nfc(const cp_buf *label)
-{
-    cp_buf norm = {0};
-    int rc = normalize_nfc(label, &norm);
-    int ok = rc == 0 && norm.n == label->n &&
-             (norm.n == 0 ||
-              memcmp(norm.v, label->v, label->n * sizeof(*norm.v)) == 0);
-
-    cp_free(&norm);
-    return ok;
-}
-
-static int is_virama(uint32_t cp)
-{
-    return utf8proc_get_property((utf8proc_int32_t)cp)->combining_class == 9;
-}
-
 static int is_mark(uint32_t cp)
 {
     int cat = utf8proc_category((utf8proc_int32_t)cp);
@@ -142,48 +18,17 @@ static int is_mark(uint32_t cp)
            cat == UTF8PROC_CATEGORY_ME;
 }
 
-static int contextj_ok(const cp_buf *label, size_t i)
-{
-    uint32_t cp = label->v[i];
-
-    if (cp == 0x200D) {
-        return i > 0 && is_virama(label->v[i - 1]);
-    }
-    if (cp == 0x200C) {
-        size_t j;
-        uint8_t prev;
-        uint8_t next;
-
-        if (i > 0 && is_virama(label->v[i - 1])) return 1;
-        j = i;
-        while (j > 0 && xi_precis_joining_of(label->v[j - 1]) == XI_JOIN_T) {
-            j--;
-        }
-        if (j == 0) return 0;
-        prev = xi_precis_joining_of(label->v[j - 1]);
-        if (prev != XI_JOIN_L && prev != XI_JOIN_D) return 0;
-        j = i + 1;
-        while (j < label->n && xi_precis_joining_of(label->v[j]) == XI_JOIN_T) {
-            j++;
-        }
-        if (j >= label->n) return 0;
-        next = xi_precis_joining_of(label->v[j]);
-        return next == XI_JOIN_R || next == XI_JOIN_D;
-    }
-    return 1;
-}
-
 static int ascii_ldh(uint32_t cp)
 {
     return (cp >= 'a' && cp <= 'z') || (cp >= '0' && cp <= '9') || cp == '-';
 }
 
-static int validate_ulabel(const cp_buf *label)
+static int validate_ulabel(const xi_cp_buf *label)
 {
     size_t i;
 
     if (label->n == 0) return 0;
-    if (!is_nfc(label)) return 0;
+    if (!xi__cp_is_nfc(label)) return 0;
     if (is_mark(label->v[0])) return 0;
     if (label->v[0] == '-' || label->v[label->n - 1] == '-') return 0;
     if (label->n >= 4 && label->v[2] == '-' && label->v[3] == '-') return 0;
@@ -194,76 +39,15 @@ static int validate_ulabel(const cp_buf *label)
         if (cp == '.') return 0;
         if (status != XI_IDNA_VALID && status != XI_IDNA_DEVIATION) return 0;
         if (cp < 0x80 && !ascii_ldh(cp)) return 0;
-        if ((cp == 0x200C || cp == 0x200D) && !contextj_ok(label, i)) {
+        if ((cp == 0x200C || cp == 0x200D) &&
+            !xi__contextj_ok(label->v, label->n, i)) {
             return 0;
         }
     }
     return 1;
 }
 
-static int bidi_class_allowed(int b, int rtl)
-{
-    if (rtl) {
-        return b == UTF8PROC_BIDI_CLASS_R || b == UTF8PROC_BIDI_CLASS_AL ||
-               b == UTF8PROC_BIDI_CLASS_AN || b == UTF8PROC_BIDI_CLASS_EN ||
-               b == UTF8PROC_BIDI_CLASS_ES || b == UTF8PROC_BIDI_CLASS_CS ||
-               b == UTF8PROC_BIDI_CLASS_ET || b == UTF8PROC_BIDI_CLASS_ON ||
-               b == UTF8PROC_BIDI_CLASS_BN || b == UTF8PROC_BIDI_CLASS_NSM;
-    }
-    return b == UTF8PROC_BIDI_CLASS_L || b == UTF8PROC_BIDI_CLASS_EN ||
-           b == UTF8PROC_BIDI_CLASS_ES || b == UTF8PROC_BIDI_CLASS_CS ||
-           b == UTF8PROC_BIDI_CLASS_ET || b == UTF8PROC_BIDI_CLASS_ON ||
-           b == UTF8PROC_BIDI_CLASS_BN || b == UTF8PROC_BIDI_CLASS_NSM;
-}
-
-static int bidi_label_ok(const cp_buf *label)
-{
-    int first;
-    int rtl;
-    int has_en = 0;
-    int has_an = 0;
-    size_t end;
-    size_t i;
-
-    if (label->n == 0) return 0;
-    first = utf8proc_get_property((utf8proc_int32_t)label->v[0])->bidi_class;
-    if (first != UTF8PROC_BIDI_CLASS_L && first != UTF8PROC_BIDI_CLASS_R &&
-        first != UTF8PROC_BIDI_CLASS_AL) {
-        return 0;
-    }
-    rtl = first == UTF8PROC_BIDI_CLASS_R || first == UTF8PROC_BIDI_CLASS_AL;
-    for (i = 0; i < label->n; i++) {
-        int b = utf8proc_get_property(
-                    (utf8proc_int32_t)label->v[i])->bidi_class;
-
-        if (!bidi_class_allowed(b, rtl)) return 0;
-        if (b == UTF8PROC_BIDI_CLASS_EN) has_en = 1;
-        if (b == UTF8PROC_BIDI_CLASS_AN) has_an = 1;
-    }
-    if (rtl && has_en && has_an) return 0;
-    end = label->n;
-    while (end > 0 &&
-           utf8proc_get_property((utf8proc_int32_t)label->v[end - 1])
-                   ->bidi_class == UTF8PROC_BIDI_CLASS_NSM) {
-        end--;
-    }
-    if (end == 0) return 0;
-    {
-        int last = utf8proc_get_property(
-                       (utf8proc_int32_t)label->v[end - 1])->bidi_class;
-
-        if (rtl) {
-            return last == UTF8PROC_BIDI_CLASS_R ||
-                   last == UTF8PROC_BIDI_CLASS_AL ||
-                   last == UTF8PROC_BIDI_CLASS_EN ||
-                   last == UTF8PROC_BIDI_CLASS_AN;
-        }
-        return last == UTF8PROC_BIDI_CLASS_L ||
-               last == UTF8PROC_BIDI_CLASS_EN;
-    }
-}
-
-static int map_input(const cp_buf *src, cp_buf *dst)
+static int map_input(const xi_cp_buf *src, xi_cp_buf *dst)
 {
     size_t i;
 
@@ -273,7 +57,7 @@ static int map_input(const cp_buf *src, cp_buf *dst)
 
         if (status == XI_IDNA_VALID || status == XI_IDNA_DEVIATION ||
             status == XI_IDNA_DISALLOWED) {
-            if (cp_push(dst, cp) != 0) return 2;
+            if (xi__cp_push(dst, cp) != 0) return 2;
         } else if (status == XI_IDNA_IGNORED) {
             continue;
         } else if (status == XI_IDNA_MAPPED) {
@@ -282,7 +66,7 @@ static int map_input(const cp_buf *src, cp_buf *dst)
 
             if (e == NULL) return 1;
             for (j = 0; j < e->len; j++) {
-                if (cp_push(dst, xi_idna_map_cp(e, j)) != 0) return 2;
+                if (xi__cp_push(dst, xi_idna_map_cp(e, j)) != 0) return 2;
             }
         } else {
             return 1;
@@ -291,7 +75,7 @@ static int map_input(const cp_buf *src, cp_buf *dst)
     return 0;
 }
 
-static int starts_xn(const cp_buf *label)
+static int starts_xn(const xi_cp_buf *label)
 {
     return label->n >= 4 && label->v[0] == 'x' && label->v[1] == 'n' &&
            label->v[2] == '-' && label->v[3] == '-';
@@ -299,7 +83,7 @@ static int starts_xn(const cp_buf *label)
 
 /* Decode an xn-- label, require an all-ASCII source and exact re-encoding.
  * Returns 0 on success, 1 on invalid input, 2 on allocation failure. */
-static int decode_alabel(const cp_buf *label, cp_buf *out)
+static int decode_alabel(const xi_cp_buf *label, xi_cp_buf *out)
 {
     char suffix[256];
     char reencoded[256];
@@ -329,7 +113,7 @@ static int decode_alabel(const cp_buf *label, cp_buf *out)
         return 1;
     }
     for (i = 0; i < dlen; i++) {
-        if (cp_push(out, decoded[i]) != 0) return 2;
+        if (xi__cp_push(out, decoded[i]) != 0) return 2;
     }
     return 0;
 }
@@ -343,19 +127,8 @@ static int append_bytes(char *dst, size_t cap, size_t *used,
     return 0;
 }
 
-static int append_cp_utf8(char *dst, size_t cap, size_t *used, uint32_t cp)
-{
-    utf8proc_uint8_t tmp[4];
-    utf8proc_ssize_t n = utf8proc_encode_char((utf8proc_int32_t)cp, tmp);
-
-    if (n <= 0 || *used + (size_t)n + 1 > cap) return 1;
-    memcpy(dst + *used, tmp, (size_t)n);
-    *used += (size_t)n;
-    return 0;
-}
-
 /* Returns 0 on success, 1 on invalid domain, 2 when cap is too small. */
-static int process_labels(cp_buf *labels, size_t label_count, int ascii,
+static int process_labels(xi_cp_buf *labels, size_t label_count, int ascii,
                           char *out, size_t cap)
 {
     char uni[XI_DOMAIN_BUF];
@@ -368,8 +141,7 @@ static int process_labels(cp_buf *labels, size_t label_count, int ascii,
 
     for (li = 0; li < label_count; li++) {
         for (i = 0; i < labels[li].n; i++) {
-            int b = utf8proc_get_property(
-                        (utf8proc_int32_t)labels[li].v[i])->bidi_class;
+            int b = xi__bidi_class(labels[li].v[i]);
 
             if (b == UTF8PROC_BIDI_CLASS_R || b == UTF8PROC_BIDI_CLASS_AL ||
                 b == UTF8PROC_BIDI_CLASS_AN) {
@@ -379,12 +151,14 @@ static int process_labels(cp_buf *labels, size_t label_count, int ascii,
     }
     if (domain_bidi) {
         for (li = 0; li < label_count; li++) {
-            if (!bidi_label_ok(&labels[li])) return 1;
+            if (!xi__bidi_label_ok(labels[li].v, labels[li].n, 0, 0)) {
+                return 1;
+            }
         }
     }
 
     for (li = 0; li < label_count; li++) {
-        const cp_buf *label = &labels[li];
+        const xi_cp_buf *label = &labels[li];
         int all_ascii = 1;
         size_t alabel_len = 0;
 
@@ -394,7 +168,7 @@ static int process_labels(cp_buf *labels, size_t label_count, int ascii,
         }
         for (i = 0; i < label->n; i++) {
             if (label->v[i] >= 0x80) all_ascii = 0;
-            if (append_cp_utf8(uni, sizeof(uni), &uni_len, label->v[i]) != 0) {
+            if (xi__utf8_put_cp(uni, sizeof(uni), &uni_len, label->v[i]) != 0) {
                 return 1;
             }
         }
@@ -442,11 +216,11 @@ static int process_labels(cp_buf *labels, size_t label_count, int ascii,
 
 xi_status xi__domain_uts46(const char *in, int ascii, char *out, size_t cap)
 {
-    cp_buf src = {0};
-    cp_buf mapped = {0};
-    cp_buf norm = {0};
-    cp_buf cur = {0};
-    cp_buf labels[IDNA_MAX_LABELS];
+    xi_cp_buf src = {0};
+    xi_cp_buf mapped = {0};
+    xi_cp_buf norm = {0};
+    xi_cp_buf cur = {0};
+    xi_cp_buf labels[IDNA_MAX_LABELS];
     size_t label_count = 0;
     size_t in_len;
     size_t i;
@@ -457,7 +231,7 @@ xi_status xi__domain_uts46(const char *in, int ascii, char *out, size_t cap)
     if (in_len == 0 || in_len >= IDNA_INPUT_MAX) return XI_EINVAL;
     memset(labels, 0, sizeof(labels));
 
-    if (decode_utf8(in, in_len, &src) != 0) goto done;
+    if (xi__utf8_decode(in, in_len, &src) != 0) goto done;
     {
         int rc = map_input(&src, &mapped);
         if (rc != 0) {
@@ -466,16 +240,16 @@ xi_status xi__domain_uts46(const char *in, int ascii, char *out, size_t cap)
         }
     }
     {
-        int rc = normalize_nfc(&mapped, &norm);
-        if (rc != 0) {
-            status = rc == 2 ? XI_ENOMEM : XI_EINVAL;
+        xi_status nst = xi__cp_nfc(&mapped, &norm);
+        if (nst != XI_OK) {
+            status = nst;
             goto done;
         }
     }
 
     for (i = 0; i <= norm.n; i++) {
         if (i == norm.n || norm.v[i] == '.') {
-            cp_buf label = {0};
+            xi_cp_buf label = {0};
             int rc;
 
             if (cur.n == 0) goto done;
@@ -484,25 +258,25 @@ xi_status xi__domain_uts46(const char *in, int ascii, char *out, size_t cap)
                 rc = decode_alabel(&cur, &label);
                 if (rc != 0) {
                     status = rc == 2 ? XI_ENOMEM : XI_EINVAL;
-                    cp_free(&label);
+                    xi__cp_free(&label);
                     goto done;
                 }
             } else {
-                if (cp_copy(&cur, &label) != 0) {
+                if (xi__cp_copy(&cur, &label) != 0) {
                     status = XI_ENOMEM;
-                    cp_free(&label);
+                    xi__cp_free(&label);
                     goto done;
                 }
             }
-            cp_free(&cur);
+            xi__cp_free(&cur);
             if (!validate_ulabel(&label)) {
-                cp_free(&label);
+                xi__cp_free(&label);
                 goto done;
             }
             labels[label_count++] = label;
             if (i == norm.n) break;
         } else {
-            if (cp_push(&cur, norm.v[i]) != 0) {
+            if (xi__cp_push(&cur, norm.v[i]) != 0) {
                 status = XI_ENOMEM;
                 goto done;
             }
@@ -516,11 +290,11 @@ xi_status xi__domain_uts46(const char *in, int ascii, char *out, size_t cap)
     }
 
 done:
-    for (i = 0; i < label_count; i++) cp_free(&labels[i]);
-    cp_free(&cur);
-    cp_free(&norm);
-    cp_free(&mapped);
-    cp_free(&src);
+    for (i = 0; i < label_count; i++) xi__cp_free(&labels[i]);
+    xi__cp_free(&cur);
+    xi__cp_free(&norm);
+    xi__cp_free(&mapped);
+    xi__cp_free(&src);
     return status;
 }
 
