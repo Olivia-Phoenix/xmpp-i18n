@@ -101,6 +101,7 @@ ctest --preset linux-debug --output-on-failure
 
 The other Linux presets are `linux-release` (asserts kept on), `linux-asan` (ASan+UBSan) and
 `linux-tsan` (TSan); substitute the preset name in all three commands.
+Focused test: `ctest --preset linux-debug -R '^xi_idna$'`.
 
 Windows ARM64 with Visual Studio 2022 (from PowerShell):
 
