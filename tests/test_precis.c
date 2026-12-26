@@ -182,6 +182,14 @@ static void test_localpart(void)
     assert(xi_localpart_valid("a&b") == 0);
     assert(xi_localpart_valid("alice@example.com") == 0);
     assert(xi_localpart_valid(NULL) == 0);
+    {
+        char out[16];
+
+        assert(xi_localpart_prepare("alice", NULL, sizeof(out)) == XI_EINVAL);
+        assert(xi_localpart_prepare("alice", out, 0) == XI_EINVAL);
+        assert(xi_localpart_prepare(NULL, out, sizeof(out)) == XI_EINVAL);
+        assert(xi_localpart_prepare("alice", out, 1) == XI_ENOSPC);
+    }
 }
 
 int main(void)

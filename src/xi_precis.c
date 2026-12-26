@@ -571,6 +571,9 @@ xi_status xi_localpart_prepare(const char *in, char *out, size_t cap)
     size_t n;
     size_t i;
 
+    if (in == NULL || out == NULL || cap == 0) {
+        return XI_EINVAL;
+    }
     st = xi_username_prepare(in, tmp, sizeof(tmp));
     if (st != XI_OK) {
         return st;
