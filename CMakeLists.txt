@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 project(xmpp_i18n VERSION 0.1.0 LANGUAGES C)
+include(GNUInstallDirs)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -35,10 +36,14 @@ add_library(xmpp_i18n STATIC
     third_party/utf8proc/utf8proc.c
 )
 target_include_directories(xmpp_i18n PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_include_directories(xmpp_i18n PRIVATE src third_party/utf8proc)
 target_compile_definitions(xmpp_i18n PRIVATE UTF8PROC_STATIC)
 xi_enable_warnings(xmpp_i18n)
+
+install(TARGETS xmpp_i18n ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(FILES include/xmpp_i18n.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 
 if(XI_BUILD_TESTS)
     enable_testing()

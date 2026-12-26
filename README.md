@@ -89,3 +89,10 @@ cmake -S . -B build-win -G "Visual Studio 17 2022" -A ARM64 -DXI_WARNINGS_AS_ERR
 cmake --build build-win --config Debug
 ctest --test-dir build-win -C Debug --output-on-failure
 ```
+
+## Install
+
+`cmake --install` installs the static archive `xmpp_i18n` and
+`include/xmpp_i18n.h` beside the sibling libraries (`xmppconnection`,
+`stanzaparser`, `stanzagenerator`). Consumers link `xmpp_i18n` together with
+Expat and MbedTLS when they use `xmppconnection`.
