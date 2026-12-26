@@ -2,7 +2,9 @@
 
 Standalone C11 library for XMPP identity string preparation and
 canonicalization: PRECIS profiles, IDNA2008/UTS #46 domain processing, and
-bare-JID preparation. It is shared by `XmppConnection` and `xmpp-auth`.
+bare-JID preparation. It is shared by `XmppConnection` and `xmpp-auth`;
+`StanzaGenerator` also links `xmpp_i18n` (alongside `XmppConnection`) for UTF-8
+validation and decoding (`xi_utf8_valid`, `xi_utf8_next`).
 
 ## Versions and dependencies
 
